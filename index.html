@@ -5,251 +5,42 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>luckyou.cv</title>
 <style>
-  html,body{margin:0;height:100%;overflow:hidden;background:#06456e}
-  canvas{display:block;width:100vw;height:100vh}
+  html,body{margin:0;height:100%;overflow:hidden;background:#041e33}
+  video{position:fixed;inset:0;width:100vw;height:100vh;object-fit:cover;
+        opacity:0;transition:opacity 2.2s ease}
+  video.on{opacity:1}
 </style>
 </head>
 <body>
-<canvas id="tank"></canvas>
+<video id="a" muted playsinline preload="auto"></video>
+<video id="b" muted playsinline preload="auto"></video>
 <script>
-const cv=document.getElementById('tank'),ctx=cv.getContext('2d');
-let W,H,DPR;
-function resize(){DPR=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;
-  cv.width=W*DPR;cv.height=H*DPR;ctx.setTransform(DPR,0,0,DPR,0,0);}
-addEventListener('resize',resize);resize();
-const R=(a,b)=>a+Math.random()*(b-a);
-// 热带鱼种: 体色渐变 + 花纹类型 (仿 Marine Aquarium 的热带缸)
-const SPECIES=[
- {name:'clown', top:'#ff7b1c',bot:'#ffb347',fin:'#ff8c2e',pat:'bands',patC:'#ffffff',edge:'#1a1a1a'},
- {name:'tang',  top:'#1e5eff',bot:'#3d8bff',fin:'#ffd60a',pat:'palette',patC:'#0b1e4b'},
- {name:'yellow',top:'#ffd60a',bot:'#ffe95e',fin:'#f5c400',pat:'plain'},
- {name:'angel', top:'#f4f6f8',bot:'#dfe6ec',fin:'#ffd60a',pat:'stripes',patC:'#14202e'},
- {name:'butter',top:'#fff3c4',bot:'#ffe08a',fin:'#ffb703',pat:'eye',patC:'#14202e'},
- {name:'royal', top:'#7b2ff7',bot:'#b388ff',fin:'#ffd60a',pat:'plain'},
- {name:'flame', top:'#ff3d00',bot:'#ff8a50',fin:'#ff5722',pat:'bars',patC:'#7a1400'},
- {name:'chromis',top:'#19c2c2',bot:'#7fe7dc',fin:'#12a5a5',pat:'plain'},
- {name:'anthias',top:'#ff6fa5',bot:'#ffb3cd',fin:'#ff8fb8',pat:'plain'},
- {name:'moorish',top:'#f8f9fa',bot:'#e9ecef',fin:'#ffd60a',pat:'bands2',patC:'#14202e'}];
-class Fish{
-  constructor(i){this.sp=SPECIES[i%SPECIES.length];this.reset(true)}
-  reset(init){
-    this.depth=R(.45,1);
-    this.len=R(85,165)*this.depth;
-    this.speed=R(.28,.62)*this.depth;
-    this.dir=Math.random()<.5?1:-1;
-    this.x=init?R(0,W):(this.dir>0?-this.len-60:W+this.len+60);
-    this.y=R(H*.14,H*.68);this.baseY=this.y;
-    this.phase=R(0,Math.PI*2);this.tailFreq=R(1.8,2.8);
-    this.target=null;
-  }
-  update(t,dt){
-    let vx=this.dir*this.speed,vy=Math.cos(t*.0005+this.phase)*.10;
-    if(this.target){
-      const dx=this.target.x-this.x,dy=this.target.y-this.y,d=Math.hypot(dx,dy);
-      if(d<18){this.target.eaten=true;this.target=null;}
-      else{vx=dx/d*this.speed*2.4;vy=dy/d*this.speed*2.4;this.dir=dx>=0?1:-1;}
-    }
-    this.x+=vx*dt*.06;this.y+=vy*dt*.06;
-    this.y=Math.max(H*.07,Math.min(H*.78,this.y));
-    if(this.x<-this.len-90||this.x>W+this.len+90)this.reset(false);
-  }
-  spine(t){
-    const pts=[],N=14,amp=this.len*.075;
-    for(let i=0;i<=N;i++){const u=i/N;
-      pts.push({x:-u*this.len,
-        y:Math.sin(t*.001*this.tailFreq*Math.PI*2-u*3.2+this.phase)*amp*Math.pow(u,1.6),u});}
-    return pts;
-  }
-  halfH(u){const m=this.len*.20;   // 热带鱼体高较大
-    return m*Math.sin(Math.PI*Math.pow(1-u*.80,.72))*(1-u*.5)+this.len*.014;}
-  draw(t){
-    const pts=this.spine(t),d=this.depth,sp=this.sp;
-    ctx.save();ctx.translate(this.x,this.y);ctx.scale(this.dir,1);
-    ctx.globalAlpha=.55+.45*d;
-    if(d<.6)ctx.filter='blur(1.2px)';
-    // 尾鳍
-    const tail=pts[pts.length-1],prev=pts[pts.length-3];
-    const ang=Math.atan2(tail.y-prev.y,tail.x-prev.x);
-    ctx.save();ctx.translate(tail.x,tail.y);ctx.rotate(ang);
-    ctx.fillStyle=sp.fin;ctx.globalAlpha*=.9;
-    const tl=this.len*.30,th=this.len*.27;
-    ctx.beginPath();ctx.moveTo(0,0);
-    ctx.quadraticCurveTo(-tl*.75,-th*.85,-tl,-th);
-    ctx.quadraticCurveTo(-tl*.5,0,-tl,th);
-    ctx.quadraticCurveTo(-tl*.75,th*.85,0,0);ctx.fill();
-    ctx.strokeStyle='rgba(0,0,0,.15)';ctx.lineWidth=1;
-    for(let i=-3;i<=3;i++){ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(-tl*.9,i*th/3.4);ctx.stroke();}
-    ctx.restore();ctx.globalAlpha=.55+.45*d;
-    // 背鳍 + 臀鳍
-    ctx.fillStyle=sp.fin;ctx.globalAlpha*=.85;
-    [1,-1].forEach(s=>{ctx.beginPath();
-      const a=pts[3],b=pts[7],c=pts[10];
-      ctx.moveTo(a.x,a.y-s*this.halfH(a.u)*.9);
-      ctx.quadraticCurveTo(b.x,b.y-s*(this.halfH(b.u)+this.len*.11),c.x,c.y-s*this.halfH(c.u)*.85);
-      ctx.quadraticCurveTo(b.x,b.y-s*this.halfH(b.u)*.5,a.x,a.y-s*this.halfH(a.u)*.9);
-      ctx.fill();});
-    ctx.globalAlpha=.55+.45*d;
-    // 鱼身
-    const g=ctx.createLinearGradient(0,-this.len*.22,0,this.len*.22);
-    g.addColorStop(0,sp.top);g.addColorStop(1,sp.bot);
-    ctx.fillStyle=g;ctx.beginPath();
-    pts.forEach((p,i)=>{const h=this.halfH(p.u);
-      i?ctx.lineTo(p.x,p.y-h):ctx.moveTo(p.x+this.len*.07,p.y-h*.35);});
-    [...pts].reverse().forEach(p=>ctx.lineTo(p.x,p.y+this.halfH(p.u)));
-    ctx.closePath();ctx.fill();
-    ctx.save();ctx.clip();
-    // 花纹
-    const band=(u,w,c,edge)=>{const p=pts[Math.round(u*14)],h=this.halfH(u);
-      if(edge){ctx.fillStyle=edge;ctx.beginPath();
-        ctx.ellipse(p.x,p.y,this.len*w*1.45,h*1.15,.18,0,Math.PI*2);ctx.fill();}
-      ctx.fillStyle=c;ctx.beginPath();
-      ctx.ellipse(p.x,p.y,this.len*w,h*1.15,.18,0,Math.PI*2);ctx.fill();};
-    if(sp.pat==='bands'){band(.14,.045,sp.patC,sp.edge);band(.48,.06,sp.patC,sp.edge);band(.82,.035,sp.patC,sp.edge);}
-    if(sp.pat==='bands2'){band(.22,.09,sp.patC);band(.58,.11,sp.patC);}
-    if(sp.pat==='stripes'){[.16,.38,.6,.82].forEach(u=>band(u,.05,sp.patC));}
-    if(sp.pat==='bars'){[.3,.5,.7].forEach(u=>band(u,.03,sp.patC));}
-    if(sp.pat==='palette'){ctx.fillStyle=sp.patC;ctx.beginPath();
-      ctx.ellipse(-this.len*.42,-this.len*.05,this.len*.34,this.len*.13,-.25,0,Math.PI*2);ctx.fill();}
-    if(sp.pat==='eye'){const p=pts[11];
-      ctx.fillStyle=sp.patC;ctx.beginPath();ctx.arc(p.x,p.y-this.halfH(.78)*.3,this.len*.045,0,Math.PI*2);ctx.fill();
-      band(.12,.04,sp.patC);}
-    // 鳞光
-    ctx.strokeStyle='rgba(255,255,255,.14)';ctx.lineWidth=1;
-    for(let i=2;i<12;i++){const p=pts[i];
-      ctx.beginPath();ctx.arc(p.x,p.y,this.halfH(p.u)*1.15,-1.1,1.1);ctx.stroke();}
-    // 高光
-    const hg=ctx.createLinearGradient(0,-this.len*.22,0,this.len*.05);
-    hg.addColorStop(0,'rgba(255,255,255,.35)');hg.addColorStop(1,'rgba(255,255,255,0)');
-    ctx.fillStyle=hg;ctx.fillRect(-this.len,-this.len*.24,this.len*1.15,this.len*.3);
-    ctx.restore();ctx.globalAlpha=.55+.45*d;
-    // 胸鳍
-    const pf=pts[3],flap=Math.sin(t*.007+this.phase)*.55;
-    ctx.save();ctx.translate(pf.x,pf.y+this.halfH(pf.u)*.3);ctx.rotate(.7+flap*.6);
-    ctx.fillStyle=sp.fin;ctx.globalAlpha*=.75;
-    ctx.beginPath();ctx.moveTo(0,0);
-    ctx.quadraticCurveTo(-this.len*.17,this.len*.05,-this.len*.21,this.len*.15);
-    ctx.quadraticCurveTo(-this.len*.06,this.len*.13,0,0);ctx.fill();ctx.restore();
-    ctx.globalAlpha=.55+.45*d;
-    // 鳃盖 + 眼 + 嘴
-    ctx.strokeStyle='rgba(0,0,0,.25)';ctx.lineWidth=Math.max(1,this.len*.011);
-    ctx.beginPath();ctx.arc(pts[1].x,pts[1].y,this.halfH(.1)*1.05,-1.15,1.15);ctx.stroke();
-    const ex=this.len*.018,ey=-this.halfH(.05)*.30,er=Math.max(1.8,this.len*.030);
-    ctx.fillStyle='#f5e9c8';ctx.beginPath();ctx.arc(ex,ey,er*1.3,0,Math.PI*2);ctx.fill();
-    ctx.fillStyle='#0a0f14';ctx.beginPath();ctx.arc(ex+er*.2,ey,er*.8,0,Math.PI*2);ctx.fill();
-    ctx.fillStyle='rgba(255,255,255,.9)';
-    ctx.beginPath();ctx.arc(ex+er*.5,ey-er*.4,er*.28,0,Math.PI*2);ctx.fill();
-    ctx.strokeStyle='rgba(0,0,0,.3)';
-    ctx.beginPath();ctx.moveTo(this.len*.06,this.halfH(0)*.3);
-    ctx.quadraticCurveTo(this.len*.02,this.halfH(0)*.45,-this.len*.01,this.halfH(0)*.38);ctx.stroke();
-    ctx.restore();
-  }
+// 真实水族箱影像 (Mixkit 免费素材), 全屏轮播淡入淡出
+const CLIPS=[
+ 'https://assets.mixkit.co/videos/45376/45376-720.mp4', // 小丑鱼与珊瑚礁
+ 'https://assets.mixkit.co/videos/6966/6966-720.mp4',   // 淡水热带鱼
+ 'https://assets.mixkit.co/videos/14490/14490-720.mp4', // 水草缸
+ 'https://assets.mixkit.co/videos/4020/4020-720.mp4',   // 珊瑚与寄居蟹
+ 'https://assets.mixkit.co/videos/45377/45377-720.mp4'  // 礁岩鱼群
+];
+const vids=[document.getElementById('a'),document.getElementById('b')];
+let cur=0,idx=0,timer=null;
+function playNext(){
+  const v=vids[cur],next=vids[1-cur];
+  next.src=CLIPS[idx%CLIPS.length];idx++;
+  next.currentTime=0;
+  next.play().catch(()=>{});
+  next.classList.add('on');v.classList.remove('on');
+  setTimeout(()=>{v.pause();},2400);
+  cur=1-cur;
+  clearTimeout(timer);
+  timer=setTimeout(playNext,18000);
 }
-const fishes=Array.from({length:13},(_,i)=>new Fish(i)).sort((a,b)=>a.depth-b.depth);
-const bubbles=Array.from({length:50},()=>({x:R(0,1),y:R(0,1),r:R(.8,3.6),s:R(.2,.7),w:R(0,6)}));
-const column=Array.from({length:60},()=>({y:R(0,1),r:R(1,4.2),s:R(.35,.9),w:R(0,6)}));
-const foods=[];
-addEventListener('pointerdown',e=>{
-  for(let i=0;i<7;i++)foods.push({x:e.clientX+R(-26,26),y:e.clientY+R(-8,8),vy:R(.25,.6),eaten:false});
-  const near=[...fishes].sort((a,b)=>Math.hypot(a.x-e.clientX,a.y-e.clientY)-Math.hypot(b.x-e.clientX,b.y-e.clientY));
-  near.slice(0,6).forEach((f,i)=>{if(foods[i])f.target=foods[i];});
-});
-function coralBranch(x,y,len,ang,w,c,depth){
-  if(depth<=0||len<6)return;
-  const x2=x+Math.cos(ang)*len,y2=y+Math.sin(ang)*len;
-  ctx.strokeStyle=c;ctx.lineWidth=w;ctx.lineCap='round';
-  ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x2,y2);ctx.stroke();
-  coralBranch(x2,y2,len*.72,ang-.45,w*.68,c,depth-1);
-  coralBranch(x2,y2,len*.72,ang+.4,w*.68,c,depth-1);
-  if(depth===1){ctx.fillStyle=c;ctx.beginPath();ctx.arc(x2,y2,w*.9,0,Math.PI*2);ctx.fill();}
-}
-let last=performance.now();
-function frame(t){
-  const dt=Math.min(50,t-last);last=t;
-  // 明亮热带海水
-  const g=ctx.createLinearGradient(0,0,0,H);
-  g.addColorStop(0,'#1a7fb8');g.addColorStop(.45,'#0d5d94');g.addColorStop(1,'#073d68');
-  ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
-  // 光柱
-  ctx.save();ctx.globalCompositeOperation='lighter';
-  for(let i=0;i<7;i++){const x=W*(.02+i*.16)+Math.sin(t*.00016+i*1.9)*40;
-    const lg=ctx.createLinearGradient(x,0,x+170,H);
-    lg.addColorStop(0,'rgba(190,235,255,.16)');lg.addColorStop(1,'rgba(190,235,255,0)');
-    ctx.fillStyle=lg;ctx.beginPath();
-    ctx.moveTo(x,0);ctx.lineTo(x+52,0);ctx.lineTo(x+215,H);ctx.lineTo(x-35,H);ctx.fill();}
-  ctx.restore();
-  // 远景礁影
-  ctx.fillStyle='rgba(6,52,88,.75)';
-  ctx.beginPath();ctx.moveTo(0,H);
-  for(let x=0;x<=W;x+=55)ctx.lineTo(x,H*.84-Math.sin(x*.005+1)*H*.06-Math.sin(x*.015)*16);
-  ctx.lineTo(W,H);ctx.fill();
-  // 白沙底
-  const sg=ctx.createLinearGradient(0,H*.88,0,H);
-  sg.addColorStop(0,'#d9c9a3');sg.addColorStop(1,'#a68f63');
-  ctx.fillStyle=sg;ctx.beginPath();ctx.moveTo(0,H);
-  for(let x=0;x<=W;x+=40)ctx.lineTo(x,H-26-Math.sin(x*.01)*11);
-  ctx.lineTo(W,H);ctx.fill();
-  // 沙面焦散
-  ctx.save();ctx.globalCompositeOperation='lighter';
-  for(let i=0;i<34;i++){const x=(i*197+t*.02*(1+i%3))%(W+90)-45,y=H-14-((i*47)%34);
-    ctx.fillStyle='rgba(220,245,255,.13)';
-    ctx.beginPath();ctx.ellipse(x,y,30+((i*41)%34),5,0,0,Math.PI*2);ctx.fill();}
-  ctx.restore();
-  // 礁石
-  [[.06,86],[.93,98],[.5,54],[.3,44]].forEach(([fx,s])=>{
-    const rg=ctx.createRadialGradient(W*fx-s*.3,H-36-s*.4,8,W*fx,H-26,s*1.35);
-    rg.addColorStop(0,'#6b7c8c');rg.addColorStop(.6,'#3c4c5c');rg.addColorStop(1,'#1d2c3a');
-    ctx.fillStyle=rg;ctx.beginPath();
-    ctx.ellipse(W*fx,H-24,s,s*.6,0,Math.PI,0);ctx.fill();});
-  // 鹿角珊瑚 + 海扇
-  coralBranch(W*.09,H-40,54,-Math.PI/2,7,'#ff8fab',4);
-  coralBranch(W*.88,H-44,62,-Math.PI/2,8,'#c77dff',4);
-  coralBranch(W*.66,H-30,38,-Math.PI/2,5,'#ffb703',3);
-  ctx.strokeStyle='rgba(255,112,166,.55)';ctx.lineWidth=1.4;
-  for(let i=0;i<9;i++){ctx.beginPath();ctx.moveTo(W*.2,H-26);
-    ctx.quadraticCurveTo(W*.2+(i-4)*16,H-96,W*.2+(i-4)*30,H-150-Math.abs(i-4)*-9);ctx.stroke();}
-  // 海葵触手
-  ctx.strokeStyle='#2ee6a8';ctx.lineWidth=3.4;ctx.lineCap='round';
-  for(let i=0;i<16;i++){const bx=W*.42+(i-8)*7;
-    ctx.beginPath();ctx.moveTo(bx,H-28);
-    ctx.quadraticCurveTo(bx+Math.sin(t*.0016+i)*10,H-58,bx+Math.sin(t*.0016+i+1)*16,H-82);ctx.stroke();}
-  // 水草
-  for(let i=0;i<22;i++){const bx=(i+.5)/22*W+Math.sin(i*7)*14;
-    ctx.strokeStyle=i%2?'#127a4a':'#0d6339';ctx.lineWidth=5;ctx.lineCap='round';
-    ctx.beginPath();ctx.moveTo(bx,H-16);
-    for(let s=1;s<=5;s++)ctx.lineTo(bx+Math.sin(t*.0009+i+s*.9)*12*s/5,H-16-H*.3*s/5);
-    ctx.stroke();}
-  // 水晶(经典元素)
-  const cx=W*.78,cy=H-30;
-  const cg=ctx.createLinearGradient(cx,cy-96,cx,cy);
-  cg.addColorStop(0,'rgba(200,240,255,.95)');cg.addColorStop(1,'rgba(90,170,220,.55)');
-  ctx.fillStyle=cg;ctx.beginPath();
-  ctx.moveTo(cx,cy-98);ctx.lineTo(cx+17,cy-40);ctx.lineTo(cx+11,cy);ctx.lineTo(cx-11,cy);ctx.lineTo(cx-17,cy-40);
-  ctx.closePath();ctx.fill();
-  ctx.strokeStyle='rgba(255,255,255,.7)';ctx.lineWidth=1.2;ctx.stroke();
-  ctx.beginPath();ctx.moveTo(cx,cy-98);ctx.lineTo(cx,cy);ctx.stroke();
-  // 气泡柱(经典元素)
-  column.forEach(b=>{b.y-=b.s/H*dt*1.1;if(b.y<0)b.y=1;
-    const x=W*.13+Math.sin(t*.002+b.w)*13+(b.y-.5)*10,y=b.y*H*.92+H*.04;
-    ctx.strokeStyle='rgba(220,245,255,.65)';ctx.lineWidth=1;
-    ctx.beginPath();ctx.arc(x,y,b.r,0,Math.PI*2);ctx.stroke();
-    ctx.fillStyle='rgba(255,255,255,.6)';
-    ctx.beginPath();ctx.arc(x-b.r*.35,y-b.r*.35,b.r*.28,0,Math.PI*2);ctx.fill();});
-  // 鱼食
-  for(let i=foods.length-1;i>=0;i--){const f=foods[i];
-    if(f.eaten||f.y>H-30){foods.splice(i,1);continue;}
-    f.y+=f.vy;f.x+=Math.sin(t*.003+i)*.3;
-    ctx.fillStyle='#c98a3d';ctx.beginPath();ctx.arc(f.x,f.y,2.8,0,Math.PI*2);ctx.fill();}
-  fishes.forEach(f=>{f.update(t,dt);f.draw(t);});
-  // 散泡
-  bubbles.forEach(b=>{b.y-=b.s/H*dt;if(b.y<-.02){b.y=1.02;b.x=Math.random();}
-    const x=b.x*W+Math.sin(t*.0018+b.w)*5,y=b.y*H;
-    ctx.strokeStyle='rgba(220,245,255,.5)';ctx.lineWidth=1;
-    ctx.beginPath();ctx.arc(x,y,b.r,0,Math.PI*2);ctx.stroke();
-    ctx.fillStyle='rgba(255,255,255,.55)';
-    ctx.beginPath();ctx.arc(x-b.r*.35,y-b.r*.35,b.r*.26,0,Math.PI*2);ctx.fill();});
-  requestAnimationFrame(frame);
-}
-requestAnimationFrame(frame);
+vids[0].src=CLIPS[0];idx=1;
+vids[0].play().catch(()=>{});
+vids[0].classList.add('on');
+timer=setTimeout(playNext,18000);
+addEventListener('pointerdown',()=>{vids[cur].play().catch(()=>{});});
 </script>
 </body>
 </html>
