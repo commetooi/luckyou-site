@@ -6,104 +6,14 @@
 <title>luckyou.cv</title>
 <style>
   html,body{margin:0;min-height:100%;background:#041e33}
-  canvas{display:block;width:100%;aspect-ratio:16/9}
+  video{display:block;width:100%;aspect-ratio:16/9;object-fit:cover}
 </style>
 </head>
 <body>
-<canvas id="tank"></canvas>
+<video src="aquarium.mp4" autoplay muted loop playsinline></video>
 <script>
-const cv=document.getElementById('tank'),ctx=cv.getContext('2d');
-let W=0,H=0,DPR=1;
-function resize(){
-  DPR=Math.min(devicePixelRatio||1,2);
-  const r=cv.getBoundingClientRect();
-  W=r.width;H=r.height;
-  cv.width=W*DPR;cv.height=H*DPR;
-}
-addEventListener('resize',resize);
-
-const bg=new Image();bg.src='bg.jpg';
-const SPECIES=[
-  ['bluetang',0.20],['yellowtang',0.17],['clown',0.12],['emperor',0.21],
-  ['copperband',0.16],['flame',0.15],['moorish',0.17],['gramma',0.13],
-  ['clown',0.10],['yellowtang',0.14],['bluetang',0.16],['gramma',0.11]
-];
-const fish=SPECIES.map(([name,size],i)=>{
-  const img=new Image();img.src='fish/'+name+'.png';
-  return {img,size,
-    x:Math.random(),y:0.18+Math.random()*0.5,
-    dir:Math.random()<0.5?1:-1,flip:1,
-    speed:0.016+Math.random()*0.02,
-    phase:Math.random()*6.28,wag:5+Math.random()*3,
-    wander:Math.random()*6.28,depth:0.55+Math.random()*0.45,
-    turn:0};
-});
-fish.forEach(f=>f.flip=f.dir);
-
-const bubbles=Array.from({length:42},()=>({
-  x:0.155+Math.random()*0.03,y:Math.random(),
-  r:0.0015+Math.random()*0.004,s:0.03+Math.random()*0.05,
-  wob:Math.random()*6.28}));
-
-let last=performance.now();
-function frame(now){
-  const dt=Math.min((now-last)/1000,0.05);last=now;
-  const t=now/1000;
-  ctx.setTransform(DPR,0,0,DPR,0,0);
-  if(bg.complete&&bg.naturalWidth)ctx.drawImage(bg,0,0,W,H);
-  else{ctx.fillStyle='#063a63';ctx.fillRect(0,0,W,H);}
-
-  // bubbles
-  for(const b of bubbles){
-    b.y-=b.s*dt;
-    if(b.y<0.02){b.y=0.62;b.x=0.155+Math.random()*0.03;}
-    const bx=(b.x+Math.sin(t*3+b.wob)*0.002)*W,by=b.y*H,br=b.r*W;
-    ctx.beginPath();ctx.arc(bx,by,br,0,6.29);
-    ctx.strokeStyle='rgba(220,245,255,0.65)';ctx.lineWidth=1;ctx.stroke();
-    ctx.beginPath();ctx.arc(bx-br*0.35,by-br*0.35,br*0.28,0,6.29);
-    ctx.fillStyle='rgba(255,255,255,0.8)';ctx.fill();
-  }
-
-  const sorted=[...fish].sort((a,b)=>a.depth-b.depth);
-  for(const f of sorted){
-    f.wander+=dt*0.35;
-    // steer: gentle vertical wander, turn at edges
-    const margin=f.size*0.62;
-    if(f.x<margin&&f.dir<0){f.dir=1;}
-    if(f.x>1-margin&&f.dir>0){f.dir=-1;}
-    f.flip+=(f.dir-f.flip)*Math.min(1,dt*2.2);
-    const surge=1+0.35*Math.sin(t*f.wag+f.phase);
-    f.x+=f.dir*f.speed*surge*dt*(0.6+f.depth*0.6);
-    f.y+=Math.sin(f.wander)*0.018*dt*3;
-    f.y=Math.max(0.10,Math.min(0.66,f.y));
-    if(!f.img.complete||!f.img.naturalWidth)continue;
-
-    const fw=f.size*W*(0.55+f.depth*0.55);
-    const fh=fw*f.img.naturalHeight/f.img.naturalWidth;
-    const cx=f.x*W,cy=f.y*H+Math.sin(t*1.4+f.phase)*H*0.006;
-    const tilt=Math.sin(f.wander)*0.05*f.dir;
-
-    ctx.save();
-    ctx.translate(cx,cy);
-    ctx.rotate(tilt);
-    ctx.scale(f.flip,1);
-    ctx.globalAlpha=0.75+f.depth*0.25;
-    // body bend: draw in vertical slices, tail (left) swings most
-    const slices=26,sw=f.img.naturalWidth/slices,dw=fw/slices;
-    for(let s=0;s<slices;s++){
-      const u=s/(slices-1);            // 0=tail 1=head
-      const amp=(1-u)*(1-u)*fh*0.16;
-      const off=Math.sin(t*f.wag+f.phase-u*2.6)*amp;
-      ctx.drawImage(f.img,s*sw,0,sw+1,f.img.naturalHeight,
-        -fw/2+s*dw,-fh/2+off,dw+1,fh);
-    }
-    ctx.restore();
-  }
-  ctx.globalAlpha=1;
-  requestAnimationFrame(frame);
-}
-resize();
-requestAnimationFrame(frame);
+const v=document.querySelector('video');
+addEventListener('pointerdown',()=>v.play().catch(()=>{}));
 </script>
 </body>
 </html>
