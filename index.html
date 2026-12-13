@@ -6,41 +6,14 @@
 <title>luckyou.cv</title>
 <style>
   html,body{margin:0;height:100%;overflow:hidden;background:#041e33}
-  video{position:fixed;inset:0;width:100vw;height:100vh;object-fit:cover;
-        opacity:0;transition:opacity 2.2s ease}
-  video.on{opacity:1}
+  video{position:fixed;inset:0;width:100vw;height:100vh;object-fit:cover}
 </style>
 </head>
 <body>
-<video id="a" muted playsinline preload="auto"></video>
-<video id="b" muted playsinline preload="auto"></video>
+<video src="aquarium.mp4" autoplay muted loop playsinline></video>
 <script>
-// 真实水族箱影像 (Mixkit 免费素材), 全屏轮播淡入淡出
-const CLIPS=[
- 'https://assets.mixkit.co/videos/45376/45376-720.mp4', // 小丑鱼与珊瑚礁
- 'https://assets.mixkit.co/videos/6966/6966-720.mp4',   // 淡水热带鱼
- 'https://assets.mixkit.co/videos/14490/14490-720.mp4', // 水草缸
- 'https://assets.mixkit.co/videos/4020/4020-720.mp4',   // 珊瑚与寄居蟹
- 'https://assets.mixkit.co/videos/45377/45377-720.mp4'  // 礁岩鱼群
-];
-const vids=[document.getElementById('a'),document.getElementById('b')];
-let cur=0,idx=0,timer=null;
-function playNext(){
-  const v=vids[cur],next=vids[1-cur];
-  next.src=CLIPS[idx%CLIPS.length];idx++;
-  next.currentTime=0;
-  next.play().catch(()=>{});
-  next.classList.add('on');v.classList.remove('on');
-  setTimeout(()=>{v.pause();},2400);
-  cur=1-cur;
-  clearTimeout(timer);
-  timer=setTimeout(playNext,18000);
-}
-vids[0].src=CLIPS[0];idx=1;
-vids[0].play().catch(()=>{});
-vids[0].classList.add('on');
-timer=setTimeout(playNext,18000);
-addEventListener('pointerdown',()=>{vids[cur].play().catch(()=>{});});
+const v=document.querySelector('video');
+addEventListener('pointerdown',()=>v.play().catch(()=>{}));
 </script>
 </body>
 </html>
